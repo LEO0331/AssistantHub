@@ -24,7 +24,8 @@ export function databaseConfig(env = process.env) {
     port: port(env.DB_PORT, 'DB_PORT', 3306),
     database: env.DB_NAME,
     username: env.DB_USER,
-    password: env.DB_PASSWORD
+    password: env.DB_PASSWORD,
+    serverPublicKeyFile: env.DB_SERVER_PUBLIC_KEY_FILE || undefined
   };
 }
 

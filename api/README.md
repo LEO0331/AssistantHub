@@ -20,7 +20,7 @@ The optional React API mode **now renders authenticated workflow controls and se
 From the repository root:
 
 1. Run docker compose up -d mysql (the dev database binds only to 127.0.0.1:3307).
-2. Copy api/.env.example to api/.env; local-only example credentials must never be used for real deployments.
+2. Copy api/.env.example to api/.env; local-only example credentials must never be used for real deployments. After MySQL is healthy, copy its public key through the trusted local Docker control plane: `docker compose cp mysql:/var/lib/mysql/public_key.pem api/.mysql-public-key.pem`. Keep `DB_SERVER_PUBLIC_KEY_FILE` set to this file (relative to `api/` for npm --prefix commands, or use an absolute path). Repeat the copy if the MySQL volume or RSA key changes. Never copy the private key or obtain the public key over an unauthenticated network connection.
 3. Run commands below from the root, using the values in api/.env as your environment. Node supports --env-file, but npm does not automatically load api/.env.
 4. Run npm ci --prefix api.
 5. Run npm run db:migrate --prefix api and npm run db:seed --prefix api (both are safe to repeat on the same healthy schema). Do not expose MySQL or API to non-loopback clients.
@@ -41,6 +41,10 @@ Set `API_CORS_ORIGIN=http://127.0.0.1:3000` for the local frontend origin; other
 Run `npm run db:prune-idempotency --prefix api` only as an operator-approved manual retention cleanup for expired completed records (max 500 per invocation), after a backup/retention review. See [PR #7 retention policy](../docs/idempotency-pr7.md).
 
 To run database-backed tests locally (use only a disposable database), set NODE_ENV=test and run npm test --prefix api. The GitHub Actions api-ci.yml job provisions isolated MySQL and runs migration twice, seed twice, authentication and HTTP security-header tests, real concurrent/idempotency tests and a DB integration test, plus a **blocking production-only high-severity npm audit** and a separately labeled report of all dependency findings. `umzug` currently retains a **dev-tooling** transitive `picomatch` finding (GHSA-fc5q-39xc-vjpf) without a verified patched upstream version; Sequelize's `uuid` transitive advisory is also tracked. Neither is claimed as resolved.
+
+## MySQL authentication
+
+mysql2 3.26.0 disables unauthenticated RSA public-key retrieval by default. Local development and CI pin the server's RSA public key obtained directly from their trusted MySQL container. The API does not enable `allowPublicKeyRetrieval`. RSA pinning protects password authentication but does not encrypt SQL traffic; this remains a local-only backend. A future remote deployment must use verified TLS and undergo separate security review.
 
 ## Schema and seed policy
 

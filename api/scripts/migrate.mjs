@@ -13,8 +13,12 @@ async function main() {
   }
 }
 
-main().catch(() => {
+main().catch(error => {
   // Do not echo connection errors: database credentials may appear in some drivers.
-  console.error('Database migration failed; inspect database availability and schema before retrying.');
+  if ([error, error?.original, error?.parent, error?.cause].some(err => err?.code === 'PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED')) {
+    console.error('Database authentication requires a trusted RSA public key; configure DB_SERVER_PUBLIC_KEY_FILE (see api/README.md).');
+  } else {
+    console.error('Database migration failed; inspect database availability and schema before retrying.');
+  }
   process.exitCode = 1;
 });
