@@ -52,6 +52,15 @@ jobs:
         run: npm ci --prefix api
       - name: Validate API JavaScript syntax
         run: npm run check --prefix api
+      - name: Pin RSA public key from isolated MySQL service
+        shell: bash
+        env:
+          MYSQL_SERVICE_ID: ${{ job.services.mysql.id }}
+        run: |
+          key_file="$RUNNER_TEMP/assistanthub-mysql-public-key.pem"
+          docker cp "$MYSQL_SERVICE_ID:/var/lib/mysql/public_key.pem" "$key_file"
+          test -s "$key_file"
+          echo "DB_SERVER_PUBLIC_KEY_FILE=$key_file" >> "$GITHUB_ENV"
       - name: Run migrations twice (idempotence)
         run: |
           npm run db:migrate --prefix api

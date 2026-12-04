@@ -1,5 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { generateKeyPairSync } from 'node:crypto';
+import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createSequelize } from '../src/db/connection.mjs';
 import { createApp } from '../src/app.mjs';
 import { databaseConfig, serverConfig } from '../src/config.mjs';
 const TEST_SECRET = 'ci_only_jwt_signing_secret_do_not_use_outside_tests_12345';
@@ -46,6 +51,30 @@ test('configuration requires explicit database credentials and rejects invalid p
   assert.throws(() => databaseConfig({ DB_HOST: '127.0.0.1', DB_NAME: 'demo', DB_USER: 'demo', DB_PASSWORD: 'ok', DB_PORT: '0' }), /DB_PORT/);
 });
 
+test('MySQL authentication pins only a valid operator-supplied RSA public key', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'assistanthub-db-key-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const path = join(dir, 'public.pem');
+  const env = { DB_HOST: '127.0.0.1', DB_NAME: 'demo', DB_USER: 'demo', DB_PASSWORD: 'ok' };
+  const unpinned = createSequelize(databaseConfig(env));
+  t.after(() => unpinned.close());
+  assert.equal(unpinned.options.dialectOptions.allowPublicKeyRetrieval, undefined);
+  assert.equal(unpinned.options.dialectOptions.serverPublicKey, undefined);
+  const { publicKey, privateKey } = generateKeyPairSync('rsa', {
+    modulusLength: 2048,
+    publicKeyEncoding: { type: 'spki', format: 'pem' },
+    privateKeyEncoding: { type: 'pkcs8', format: 'pem' }
+  });
+  const settings = databaseConfig({ ...env, DB_SERVER_PUBLIC_KEY_FILE: path });
+  assert.throws(() => createSequelize(settings), /DB_SERVER_PUBLIC_KEY_FILE/);
+  writeFileSync(path, privateKey);
+  assert.throws(() => createSequelize(settings), /DB_SERVER_PUBLIC_KEY_FILE/);
+  writeFileSync(path, publicKey);
+  const pinned = createSequelize(settings);
+  t.after(() => pinned.close());
+  assert.equal(pinned.options.dialectOptions.serverPublicKey, publicKey);
+  assert.equal(pinned.options.dialectOptions.allowPublicKeyRetrieval, undefined);
+});
 
 test('local-only API bind rejects wildcard, external and public listener addresses', () => {
   const env = { AUTH_JWT_SECRET: TEST_SECRET };
