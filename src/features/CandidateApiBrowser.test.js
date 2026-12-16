@@ -1,5 +1,4 @@
 /* eslint-disable no-undef */
-/* eslint-disable react/prop-types */
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom';

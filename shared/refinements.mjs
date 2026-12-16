@@ -19,3 +19,11 @@ export function isIdempotencyKey(value) {
   return typeof value === 'string' &&
     /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 }
+
+/** @param {string} value */
+export function hasAsciiControl(value) {
+  return [...value].some(char => {
+    const code = char.charCodeAt(0);
+    return code < 32 || code === 127;
+  });
+}

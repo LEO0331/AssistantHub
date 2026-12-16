@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import fc from 'fast-check';
-import { isApplicationId, isApplicationVersion, isIdempotencyKey } from '../../../shared/refinements.mjs';
+import { isApplicationId, isApplicationVersion, isIdempotencyKey, hasAsciiControl } from '../../../shared/refinements.mjs';
 import { parseTransitionBody } from '../../../api/src/validators/workflow.mjs';
 import { ALLOWED_TRANSITIONS } from '../../../api/src/domain/hiringContract.mjs';
 const numRuns = Number(process.env.PROPERTY_RUNS || 300);
@@ -35,4 +35,21 @@ test('generated transitions cannot escape terminal states or go backwards', () =
       assert.ok(version <= 4);
     }
   }), options);
+});
+
+test('explicit UUID boundaries, types, and version bounds', () => {
+  const valid = '00000000-0000-4000-8000-000000000001';
+  for (const value of [null, undefined, {}, 1, [], true, valid + 'x', 'x' + valid,
+    valid.replace('-4000-', '-0000-'), valid.replace('-8000-', '-7000-'),
+    valid.replace('000001', '00000g')]) {
+    assert.equal(isApplicationId(value), false);
+    assert.equal(isIdempotencyKey(value), false);
+  }
+  assert.equal(isApplicationId(valid.toUpperCase()), true);
+  assert.equal(isApplicationId(valid.replace('-4000-', '-8000-')), true);
+  assert.equal(isIdempotencyKey(valid.replace('-4000-', '-8000-')), false);
+  for (const value of [1, 2, 4294967294]) assert.equal(isApplicationVersion(value), true);
+  for (const value of [0, -1, 1.5, 4294967295, NaN, Infinity, '1', null]) assert.equal(isApplicationVersion(value), false);
+  for (const code of [0, 1, 31, 127]) assert.equal(hasAsciiControl(String.fromCharCode(code)), true);
+  for (const code of [32, 65, 126, 128]) assert.equal(hasAsciiControl(String.fromCharCode(code)), false);
 });

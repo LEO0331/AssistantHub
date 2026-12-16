@@ -19,7 +19,7 @@ test('migrations and deterministic seeds are idempotent on MySQL', async (t) => 
   const pending = await migrator.pending();
   assert.equal(pending.length, 0);
 
-  const { Candidate, Application, User, AuditEvent, IdempotencyRecord } = defineModels(db);
+  const { Candidate, Application, User, IdempotencyRecord } = defineModels(db);
   // Other integration tests may add unique synthetic fixtures concurrently.
   assert.ok(await Candidate.count() >= DEMO_COUNT);
   assert.ok(await Application.count() >= DEMO_COUNT);

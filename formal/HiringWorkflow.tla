@@ -10,7 +10,7 @@ Allowed(from, to) ==
   \/ /\ from = "New" /\ to \in {"Contacted", "Rejected"}
   \/ /\ from = "Contacted" /\ to \in {"Interview", "Rejected"}
   \/ /\ from = "Interview" /\ to \in {"Hired", "Rejected"}
-Empty == "unused"
+Empty == [target |-> "unused", prior |-> 0, result |-> 0]
 Init ==
   /\ status = "New"
   /\ version = 1

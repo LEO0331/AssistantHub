@@ -1,3 +1,4 @@
+import { hasAsciiControl } from '../../../shared/refinements.mjs';
 import { createHash, randomUUID } from 'node:crypto';
 import { literal, Transaction, UniqueConstraintError } from 'sequelize';
 import { defineModels } from '../db/models.mjs';
@@ -81,7 +82,7 @@ export function createWorkflowService(db, { writeAudit = defaultWriteAudit, now 
     }
     if (!isApplicationId(id) || !isApplicationId(actorId) || !isApplicationVersion(expectedVersion) ||
       !Object.values(ALLOWED_TRANSITIONS).some(targets => targets.includes(toStatus)) ||
-      (reason != null && (typeof reason !== 'string' || reason.length > 500 || /[\u0000-\u001f\u007f]/.test(reason)))) {
+      (reason != null && (typeof reason !== 'string' || reason.length > 500 || hasAsciiControl(reason)))) {
       throw new WorkflowDomainError(400, 'INVALID_REQUEST', 'Invalid transition input');
     }
     const canonicalReason = reason?.trim() || null;

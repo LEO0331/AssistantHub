@@ -20,6 +20,8 @@ jobs:
     uses: ./.github/workflows/advanced-quality.yml
   lighthouse:
     uses: ./.github/workflows/lighthouse.yml
+  formal:
+    uses: ./.github/workflows/formal-model.yml
   security:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -40,7 +42,7 @@ jobs:
   required-quality:
     name: required-quality
     if: ${{ always() }}
-    needs: [frontend, api, advanced, security, lighthouse]
+    needs: [frontend, api, advanced, security, lighthouse, formal]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

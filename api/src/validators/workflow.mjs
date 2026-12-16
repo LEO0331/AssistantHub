@@ -1,3 +1,4 @@
+import { hasAsciiControl } from '../../../shared/refinements.mjs';
 import { TRANSITION_TARGETS } from '../domain/hiringContract.mjs';
 import { isApplicationId, isApplicationVersion, isIdempotencyKey } from '../../../shared/refinements.mjs';
 export class WorkflowInputError extends Error {
@@ -52,7 +53,7 @@ export function parseTransitionBody(body) {
   let reason = null;
   if (body.reason !== undefined) {
     if (typeof body.reason !== 'string' || body.reason.length > 500 ||
-        /[\u0000-\u001f\u007f]/.test(body.reason)) {
+        hasAsciiControl(body.reason)) {
       throw new WorkflowInputError('Invalid transition reason');
     }
     reason = body.reason.trim() || null;

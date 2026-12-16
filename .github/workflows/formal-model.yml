@@ -1,5 +1,6 @@
 name: Bounded TLA+ model check
 on:
+  workflow_call:
   workflow_dispatch:
   pull_request:
     paths:
