@@ -1,0 +1,50 @@
+name: Quality Gate
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: quality-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  frontend:
+    uses: ./.github/workflows/ci.yml
+  api:
+    uses: ./.github/workflows/api-ci.yml
+  advanced:
+    uses: ./.github/workflows/advanced-quality.yml
+  security:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .nvmrc
+      - name: Reject new dependency advisory paths
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
+        run: node scripts/audit-dependencies.mjs --base "$BASE"
+  required-quality:
+    name: required-quality
+    if: ${{ always() }}
+    needs: [frontend, api, advanced, security]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .nvmrc
+      - run: node scripts/quality-gate.mjs
+        env:
+          RESULTS: ${{ toJSON(needs) }}

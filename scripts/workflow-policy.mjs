@@ -13,7 +13,7 @@ export function verifyWorkflowPolicy(name, source) {
   const actions = Array.from(source.matchAll(USES), match => match[1]);
   assert.ok(actions.length > 0, name + ': no GitHub Actions were found');
   for (const ref of actions) {
-    assert.ok(ACTION_SHA.test(ref), name + ': action must use a full commit SHA: ' + ref);
+    assert.ok(ACTION_SHA.test(ref) || ['./.github/workflows/ci.yml', './.github/workflows/api-ci.yml', './.github/workflows/advanced-quality.yml', './.github/workflows/lighthouse.yml'].includes(ref), name + ': action must use a full commit SHA: ' + ref);
   }
   return actions.length;
 }

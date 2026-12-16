@@ -219,3 +219,37 @@ test('structured HTTP logs expose only allowlisted metadata and a server-owned r
   await new Promise(resolve => setImmediate(resolve));
   assert.ok(ctx.logs.some(row => row.outcome === 'replay' && row.status === 200));
 });
+
+test('seeded model and real MySQL agree after successful, rejected, conflicting and replayed operations', async t => {
+  const ctx = await setup(t);
+  const id = await ctx.fixture(), actor = await ctx.actor();
+  // Independent reference transition matrix, deliberately not imported from production.
+  const rules = { New: ['Contacted', 'Rejected'], Contacted: ['Interview', 'Rejected'],
+    Interview: ['Hired', 'Rejected'], Hired: [], Rejected: [] };
+  let state = 'New', version = 1, count = 0;
+  const operations = [
+    ['Interview', 1], ['Contacted', 1], ['Contacted', 1], ['Interview', 1],
+    ['Interview', 2], ['Hired', 3], ['Rejected', 4]
+  ];
+  const committed = new Map();
+  let firstKey;
+  for (const [index, [toStatus, expectedVersion]] of operations.entries()) {
+    const key = index === 2 ? firstKey : randomUUID();
+    if (index === 1) firstKey = key;
+    const prior = committed.get(key);
+    const expected = prior ? 200 : expectedVersion !== version ? 409 :
+      rules[state].includes(toStatus) ? 200 : 422;
+    const result = await ctx.transition(id, actor.token, { key, toStatus, expectedVersion });
+    assert.equal(result.status, expected, 'operation ' + index);
+    if (prior) assert.deepEqual(result.data, prior);
+    else if (expected === 200) {
+      state = toStatus; version++; count++;
+      committed.set(key, result.data);
+    }
+    const row = await ctx.Application.findByPk(id);
+    assert.equal(row.status, state);
+    assert.equal(row.version, version);
+    assert.equal(await ctx.AuditEvent.count({ where: { application_id: id } }), count);
+    assert.equal(await ctx.IdempotencyRecord.count({ where: { application_id: id } }), count);
+  }
+});

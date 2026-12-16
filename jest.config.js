@@ -2,7 +2,7 @@
 module.exports = {
   transform: {
     // Dependencies do not inherit .babelrc; explicitly convert their ESM to CommonJS.
-    '^.+\\.(?:mjs|jsx?): ['babel-jest', { presets: ['@babel/preset-env'] }],
+    '^.+\\.(?:mjs|jsx?)$': ['babel-jest', { presets: ['@babel/preset-env'] }],
   },
   testEnvironment: 'jsdom',
   collectCoverageFrom: [
