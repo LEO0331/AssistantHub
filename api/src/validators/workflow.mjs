@@ -1,4 +1,5 @@
-import { TRANSITION_TARGETS, MAX_EXPECTED_VERSION } from '../domain/hiringContract.mjs';
+import { TRANSITION_TARGETS } from '../domain/hiringContract.mjs';
+import { isApplicationId, isApplicationVersion, isIdempotencyKey } from '../../../shared/refinements.mjs';
 export class WorkflowInputError extends Error {
   constructor(message, status = 400, code = 'INVALID_REQUEST') {
     super(message);
@@ -7,11 +8,10 @@ export class WorkflowInputError extends Error {
     this.code = code;
   }
 }
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const TARGETS = new Set(TRANSITION_TARGETS);
 
 export function parseApplicationId(value) {
-  if (typeof value !== 'string' || !UUID.test(value)) {
+  if (!isApplicationId(value)) {
     throw new WorkflowInputError('Invalid application ID');
   }
   return value;
@@ -46,8 +46,7 @@ export function parseTransitionBody(body) {
   if (typeof body.toStatus !== 'string' || !TARGETS.has(body.toStatus)) {
     throw new WorkflowInputError('Invalid target status');
   }
-  if (!Number.isSafeInteger(body.expectedVersion) ||
-      body.expectedVersion < 1 || body.expectedVersion > MAX_EXPECTED_VERSION) {
+  if (!isApplicationVersion(body.expectedVersion)) {
     throw new WorkflowInputError('expectedVersion must be a positive integer');
   }
   let reason = null;
@@ -68,8 +67,7 @@ export function parseIdempotencyKey(value) {
       'Idempotency-Key header is required', 428, 'IDEMPOTENCY_KEY_REQUIRED'
     );
   }
-  if (typeof value !== 'string' ||
-    !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)) {
+  if (!isIdempotencyKey(value)) {
     throw new WorkflowInputError('Idempotency-Key must be a UUID v4');
   }
   return value.toLowerCase();

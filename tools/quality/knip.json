@@ -1,0 +1,24 @@
+{
+  "entry": [
+    "src/index.jsx",
+    "api/src/server.mjs",
+    "api/scripts/*.mjs",
+    "scripts/*.mjs",
+    "src/**/*.test.js",
+    "api/tests/*.check.mjs",
+    "vite.config.mjs",
+    "jest.config.js"
+  ],
+  "project": [
+    "src/**/*.{js,jsx}",
+    "api/**/*.{mjs,js}",
+    "shared/**/*.{mjs,ts}",
+    "scripts/*.mjs"
+  ],
+  "ignore": [
+    "shared/type-contract.check.ts"
+  ],
+  "ignoreDependencies": [
+    "@fortawesome/fontawesome-free"
+  ]
+}

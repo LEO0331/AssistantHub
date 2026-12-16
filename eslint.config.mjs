@@ -1,11 +1,12 @@
-import globals from "globals";
-import pluginJs from "@eslint/js";
-import pluginReact from "eslint-plugin-react";
-
+import globals from 'globals';
+import pluginJs from '@eslint/js';
+import pluginReact from 'eslint-plugin-react';
 
 export default [
-  {files: ["**/*.{js,mjs,cjs,jsx}"]},
-  {languageOptions: { globals: globals.browser }},
   pluginJs.configs.recommended,
-  pluginReact.configs.flat.recommended,
+  { ...pluginReact.configs.flat.recommended, files: ['src/**/*.{js,jsx}'] },
+  { files: ['src/**/*.{js,jsx}'], languageOptions: { globals: globals.browser } },
+  { files: ['api/**/*.mjs', 'scripts/**/*.mjs', 'shared/**/*.mjs', '*.mjs'],
+    languageOptions: { globals: globals.node },
+    rules: { 'no-unused-vars': ['error', { argsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' }] } }
 ];
