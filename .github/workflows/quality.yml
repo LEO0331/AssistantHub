@@ -9,7 +9,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: quality-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-quality-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 jobs:
   frontend:
@@ -37,6 +37,8 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
         run: node scripts/audit-dependencies.mjs --base "$BASE"
+      - name: Block high or critical advisories in new isolated quality tooling
+        run: npm audit --package-lock-only --ignore-scripts --audit-level=high --prefix tools/quality
   required-quality:
     name: required-quality
     if: ${{ always() }}

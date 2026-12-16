@@ -14,8 +14,9 @@ import { loadTalentPool, TALENT_SOURCES } from './services/talentAdapter';
 import { readCandidateApiBaseUrl } from './services/candidateApi';
 import CandidateApiBrowser from './features/CandidateApiBrowser';
 import './features/CandidateApiBrowser.css';
-import { HIRE_STATUSES, DEFAULT_IMPORT_MAX_BYTES, isRateMatch, getNextStatus, readJsonFile, validateDemoImportFile, validateImportedDemoData } from './domain/demoData';
+import { HIRE_STATUSES, DEFAULT_IMPORT_MAX_BYTES, isRateMatch, readJsonFile, validateDemoImportFile, validateImportedDemoData } from './domain/demoData';
 import { shortlistCodec, seedCodec, sourceCodec } from './domain/persistence';
+import { addShortlist, advanceShortlist, getShortlistStatus } from './domain/shortlist';
 import './App.css';
 
 const Chatbot = lazy(() => import('./LazyChatbot'));
@@ -193,47 +194,9 @@ function App() {
     );
   };
 
-  const toShortlistEntry = (assistant) => ({
-    id: assistant.id,
-    name: assistant.name,
-    role: assistant.role,
-    email: assistant.email,
-    phone: assistant.phone,
-    country: assistant.country,
-    hourlyRateUsd: assistant.hourlyRateUsd,
-    hireStatus: HIRE_STATUSES[0],
-  });
-
-  const handleAddUser = (assistant) => {
-    setShortlistedTalent((previous) => {
-      if (previous.some((stored) => stored.id === assistant.id)) {
-        return previous;
-      }
-      return [...previous, toShortlistEntry(assistant)];
-    });
-  };
-
-  const handleAdvanceHireStatus = (id) => {
-    setShortlistedTalent((previous) => {
-      if (previous.some((talent) => talent.id === id)) {
-        return previous.map((talent) =>
-          talent.id === id
-            ? { ...talent, hireStatus: getNextStatus(talent.hireStatus || HIRE_STATUSES[0]) }
-            : talent
-        );
-      }
-      // First click also shortlists the candidate, advancing New -> Contacted.
-      const assistant = assistants.find((candidate) => candidate.id === id);
-      return assistant
-        ? [...previous, { ...toShortlistEntry(assistant), hireStatus: getNextStatus(HIRE_STATUSES[0]) }]
-        : previous;
-    });
-  };
-
-  const getTalentHireStatus = (id) => {
-    const match = shortlistedTalent.find((talent) => talent.id === id);
-    return match?.hireStatus || HIRE_STATUSES[0];
-  };
+  const handleAddUser = (assistant) => setShortlistedTalent(previous => addShortlist(previous, assistant));
+  const handleAdvanceHireStatus = (id) => setShortlistedTalent(previous => advanceShortlist(previous, id, assistants));
+  const getTalentHireStatus = (id) => getShortlistStatus(shortlistedTalent, id);
 
   const handleInquirySubmit = (inquiry) => {
     setSentInquiries((previous) => [...previous, inquiry]);

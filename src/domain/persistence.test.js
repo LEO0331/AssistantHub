@@ -11,6 +11,8 @@ test('unknown versions, invalid state and duplicates fail closed', () => {
   expect(() => shortlistCodec.decode({ storageVersion: 2, value: [item] })).toThrow();
   expect(() => shortlistCodec.decode([{ ...item, hireStatus: 'Rejected' }])).toThrow();
   expect(() => shortlistCodec.decode([item, item])).toThrow();
+  expect(() => shortlistCodec.decode([item, { ...item, id: ' a ' }])).toThrow();
+  expect(() => shortlistCodec.decode([{ ...item, name: {} }])).toThrow();
   expect(() => seedCodec.decode('7331')).toThrow();
   expect(() => sourceCodec.decode('remote')).toThrow();
   expect(seedCodec.decode(7331)).toBe(7331);

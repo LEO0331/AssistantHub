@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { createApp } from '../src/app.mjs';
 import { databaseConfig } from '../src/config.mjs';
 import { createSequelize } from '../src/db/connection.mjs';
@@ -220,22 +221,19 @@ test('structured HTTP logs expose only allowlisted metadata and a server-owned r
   assert.ok(ctx.logs.some(row => row.outcome === 'replay' && row.status === 200));
 });
 
-test('seeded model and real MySQL agree after successful, rejected, conflicting and replayed operations', async t => {
+test('synthetic golden operation replay and real MySQL agree after successful, rejected, conflicting and replayed operations', async t => {
   const ctx = await setup(t);
   const id = await ctx.fixture(), actor = await ctx.actor();
   // Independent reference transition matrix, deliberately not imported from production.
   const rules = { New: ['Contacted', 'Rejected'], Contacted: ['Interview', 'Rejected'],
     Interview: ['Hired', 'Rejected'], Hired: [], Rejected: [] };
   let state = 'New', version = 1, count = 0;
-  const operations = [
-    ['Interview', 1], ['Contacted', 1], ['Contacted', 1], ['Interview', 1],
-    ['Interview', 2], ['Hired', 3], ['Rejected', 4]
-  ];
-  const committed = new Map();
-  let firstKey;
-  for (const [index, [toStatus, expectedVersion]] of operations.entries()) {
-    const key = index === 2 ? firstKey : randomUUID();
-    if (index === 1) firstKey = key;
+  const fixture = JSON.parse(readFileSync(new URL('./fixtures/hiring-sequence.json', import.meta.url), 'utf8'));
+  const committed = new Map(), keys = new Map();
+  for (const [index, operation] of fixture.operations.entries()) {
+    const { target: toStatus, version: expectedVersion } = operation;
+    if (!keys.has(operation.key)) keys.set(operation.key, randomUUID());
+    const key = keys.get(operation.key);
     const prior = committed.get(key);
     const expected = prior ? 200 : expectedVersion !== version ? 409 :
       rules[state].includes(toStatus) ? 200 : 422;

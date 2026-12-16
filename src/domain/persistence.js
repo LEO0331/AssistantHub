@@ -14,13 +14,16 @@ const codec = validate => Object.freeze({
 });
 export const shortlistCodec = codec(value => {
   if (!Array.isArray(value) || value.length > MAX_IMPORT_SHORTLIST ||
-      value.some(item => !item || typeof item.id !== 'string' ||
+      value.some(item => !item || ['id', 'name', 'role', 'email'].some(field => typeof item[field] !== 'string' || !item[field].trim()) ||
         !HIRE_STATUSES.includes(item.hireStatus ?? 'New')) ||
       new Set(value.map(item => item.id)).size !== value.length) {
     throw new Error('Invalid stored shortlist');
   }
   const parsed = validateImportedDemoData({ shortlist: value });
   if (!parsed.ok) throw new Error('Invalid stored shortlist');
+  if (new Set(parsed.value.shortlist.map(item => item.id)).size !== parsed.value.shortlist.length) {
+    throw new Error('Duplicate normalized shortlist IDs');
+  }
   return parsed.value.shortlist;
 });
 export const seedCodec = codec(value => {

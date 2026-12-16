@@ -8,6 +8,5 @@
     "Rejected": []
   },
   "offlineProgression": ["New", "Contacted", "Interview", "Hired"],
-  "roles": ["viewer", "recruiter", "admin"],
-  "maxExpectedVersion": 4294967294
+  "roles": ["viewer", "recruiter", "admin"]
 }
