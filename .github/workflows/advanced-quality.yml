@@ -30,9 +30,7 @@ jobs:
       - name: Unused code inventory (diagnostic during adoption)
         run: npm run check:unused
         continue-on-error: true
-      - name: Formatter inventory (baseline refresh in separate review job)
-        run: npm run format:check
-        continue-on-error: true
+      - run: npm run format:check
       - run: npm run build
       - run: npm run test:release
       - run: node tools/quality/node_modules/@playwright/test/cli.js install --with-deps chromium

@@ -1,37 +1,13 @@
 {
-  "statuses": [
-    "New",
-    "Contacted",
-    "Interview",
-    "Hired",
-    "Rejected"
-  ],
+  "statuses": ["New", "Contacted", "Interview", "Hired", "Rejected"],
   "transitions": {
-    "New": [
-      "Contacted",
-      "Rejected"
-    ],
-    "Contacted": [
-      "Interview",
-      "Rejected"
-    ],
-    "Interview": [
-      "Hired",
-      "Rejected"
-    ],
+    "New": ["Contacted", "Rejected"],
+    "Contacted": ["Interview", "Rejected"],
+    "Interview": ["Hired", "Rejected"],
     "Hired": [],
     "Rejected": []
   },
-  "offlineProgression": [
-    "New",
-    "Contacted",
-    "Interview",
-    "Hired"
-  ],
-  "roles": [
-    "viewer",
-    "recruiter",
-    "admin"
-  ],
+  "offlineProgression": ["New", "Contacted", "Interview", "Hired"],
+  "roles": ["viewer", "recruiter", "admin"],
   "maxExpectedVersion": 4294967294
 }
