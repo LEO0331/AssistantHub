@@ -1,4 +1,3 @@
-/* eslint-disable no-undef */
 module.exports = {
   transform: {
     // Dependencies do not inherit .babelrc; explicitly convert their ESM to CommonJS.

@@ -1,0 +1,48 @@
+name: Review dependency and format baseline
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/bootstrap-review.yml'
+permissions:
+  contents: read
+jobs:
+  refresh:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        manifest: ['.', 'api', 'tools/quality']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .nvmrc
+      - name: Generate compatible-only candidate lock (not applied automatically)
+        env:
+          DIR: ${{ matrix.manifest }}
+        run: |
+          npm audit fix --package-lock-only --ignore-scripts --prefix "$DIR" || true
+          npm audit --package-lock-only --ignore-scripts --json --prefix "$DIR" > "$RUNNER_TEMP/audit.json" || true
+          node --input-type=module -e 'import fs from "node:fs"; const v=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+"/audit.json","utf8")); if(v.error) throw Error("audit unavailable"); console.log(JSON.stringify({counts:v.metadata.vulnerabilities, packages:Object.entries(v.vulnerabilities).map(([name,p])=>({name,severity:p.severity,range:p.range,fix:p.fixAvailable}))}));'
+          node scripts/emit-review-data.mjs lock "$DIR/package-lock.json"
+          node scripts/emit-review-data.mjs manifest "$DIR/package.json"
+  format:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci --prefix tools/quality --ignore-scripts
+      - run: npm run format
+      - run: |
+          for f in $(git diff --name-only -- shared tools/quality/tests); do
+            node scripts/emit-review-data.mjs "$f" "$f"
+          done

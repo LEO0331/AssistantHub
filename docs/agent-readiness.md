@@ -23,3 +23,7 @@ Main is currently unprotected. Import `tools/quality/main-ruleset.json` in Setti
 ## Future deployment policy
 
 No public API, real PII, remote DB, production feature flags or canary traffic are authorized. Before staging: isolated synthetic-only DB, secret management, tenant boundaries, shared rate limits, revocation, backup/restore rehearsal, privacy review, monitoring and rollback owner. Feature flags default off for remote integrations; server-side policy remains authoritative. Canary requires a separately approved staging/production deployment and measurable rollback criteria (5xx, conflict, latency and audit integrity); never bypass auth/idempotency for a flag. Pages remains an offline build; do not reuse the API-enabled CI build for Pages.
+
+## Golden visual baseline
+
+The offline pool setup regression test compares dimensions and a 16×8 RGB tile signature derived from the actual successful Chromium screenshot (run 49684033569, artifact 16945519511). It catches coarse layout and color regressions; it is not a full pixel-for-pixel snapshot or a replacement for accessibility testing. CI publishes the actual screenshot for review. Baseline updates require human review, not automatic acceptance.

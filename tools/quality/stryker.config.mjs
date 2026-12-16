@@ -4,7 +4,7 @@ export default {
   commandRunner: { command: 'node --test tools/quality/tests/refinements.test.mjs' },
   reporters: ['clear-text', 'progress', 'json'],
   jsonReporter: { fileName: 'reports/mutation/mutation.json' },
-  thresholds: { high: 80, low: 60, break: 0 },
+  thresholds: { high: 80, low: 60, break: 80 },
   concurrency: 2,
   timeoutMS: 10000,
   timeoutFactor: 2,
