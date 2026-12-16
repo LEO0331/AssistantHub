@@ -2,13 +2,8 @@ import { createHash, randomUUID } from 'node:crypto';
 import { literal, Transaction, UniqueConstraintError } from 'sequelize';
 import { defineModels } from '../db/models.mjs';
 
-export const ALLOWED_TRANSITIONS = Object.freeze({
-  New: Object.freeze(['Contacted', 'Rejected']),
-  Contacted: Object.freeze(['Interview', 'Rejected']),
-  Interview: Object.freeze(['Hired', 'Rejected']),
-  Hired: Object.freeze([]),
-  Rejected: Object.freeze([])
-});
+import { ALLOWED_TRANSITIONS } from '../domain/hiringContract.mjs';
+export { ALLOWED_TRANSITIONS };
 
 export class WorkflowDomainError extends Error {
   constructor(status, code, message) {
@@ -52,7 +47,7 @@ function publicEvent(row) {
 const defaultWriteAudit = (AuditEvent, attributes, transaction) =>
   AuditEvent.create(attributes, { transaction });
 
-export function createWorkflowService(db, { writeAudit = defaultWriteAudit } = {}) {
+export function createWorkflowService(db, { writeAudit = defaultWriteAudit, now = () => new Date(), uuid = randomUUID } = {}) {
   const { Application, AuditEvent, IdempotencyRecord } = defineModels(db);
 
   async function getApplication(id) {
@@ -77,7 +72,7 @@ export function createWorkflowService(db, { writeAudit = defaultWriteAudit } = {
 
 
   async function transition(id, { toStatus, expectedVersion, reason }, actorId,
-    { idempotencyKey, requestId = randomUUID() } = {}) {
+    { idempotencyKey, requestId = uuid() } = {}) {
     // Store an actor-scoped operation key and the original success response in
     // the SAME transaction as optimistic update and audit insertion.
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(idempotencyKey || '')) {
@@ -87,7 +82,7 @@ export function createWorkflowService(db, { writeAudit = defaultWriteAudit } = {
     const hash = createHash('sha256').update(JSON.stringify([
       id, toStatus, expectedVersion, canonicalReason
     ])).digest('hex');
-    const time = new Date();
+    const time = now();
     const expiresAt = new Date(time.getTime() + 7 * 24 * 60 * 60 * 1000);
     const lookup = { actor_id: actorId, idempotency_key: idempotencyKey };
 
@@ -99,7 +94,7 @@ export function createWorkflowService(db, { writeAudit = defaultWriteAudit } = {
         // identical requests block on this insert, then observe its COMMIT.
         // Claims and completed responses never exist separately after commit.
         await IdempotencyRecord.create({
-          id: randomUUID(),
+          id: uuid(),
           ...lookup,
           application_id: id,
           payload_hash: hash,
@@ -117,11 +112,11 @@ export function createWorkflowService(db, { writeAudit = defaultWriteAudit } = {
         if (current.version !== expectedVersion) throw conflict();
         if (!ALLOWED_TRANSITIONS[current.status]?.includes(toStatus)) throw invalidState();
 
-        const now = new Date();
+        const changedAt = now();
         const [affected] = await Application.update({
           status: toStatus,
           version: literal('version + 1'),
-          updated_at: now
+          updated_at: changedAt
         }, {
           where: { id, status: current.status, version: expectedVersion },
           transaction
@@ -136,7 +131,7 @@ export function createWorkflowService(db, { writeAudit = defaultWriteAudit } = {
           to_status: toStatus,
           reason: canonicalReason,
           request_id: requestId,
-          occurred_at: now
+          occurred_at: changedAt
         }, transaction);
 
         const response = {
@@ -145,13 +140,13 @@ export function createWorkflowService(db, { writeAudit = defaultWriteAudit } = {
             candidateId: current.candidate_id,
             status: toStatus,
             version: expectedVersion + 1,
-            updatedAt: now.toISOString()
+            updatedAt: changedAt.toISOString()
           },
           auditEventId: auditEvent.id
         };
         await IdempotencyRecord.update({
           response_body: response,
-          completed_at: new Date()
+          completed_at: now()
         }, { where: lookup, transaction });
         return response;
       });

@@ -1,10 +1,7 @@
-export const HIRING_TRANSITIONS = Object.freeze({
-  New: Object.freeze(['Contacted', 'Rejected']),
-  Contacted: Object.freeze(['Interview', 'Rejected']),
-  Interview: Object.freeze(['Hired', 'Rejected']),
-  Hired: Object.freeze([]),
-  Rejected: Object.freeze([])
-});
+import contract from '../../shared/hiring-workflow.json';
+export const HIRING_TRANSITIONS = Object.freeze(Object.fromEntries(
+  Object.entries(contract.transitions).map(([status, targets]) => [status, Object.freeze(targets)])
+));
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -163,7 +160,7 @@ export async function postApplicationTransition({ baseUrl, applicationId, access
   }
   if (!Object.values(HIRING_TRANSITIONS).some(values => values.includes(toStatus)) ||
     !Number.isSafeInteger(expectedVersion) || expectedVersion < 1 ||
-    expectedVersion > 4294967294 || typeof reason !== 'string' ||
+    expectedVersion > contract.maxExpectedVersion || typeof reason !== 'string' ||
     reason.length > 500 || [...reason].some(char => {
       const code = char.charCodeAt(0);
       return code < 32 || code === 127;

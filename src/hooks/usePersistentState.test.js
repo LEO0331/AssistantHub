@@ -35,3 +35,21 @@ describe('usePersistentState', () => {
     expect(result.current[0]).toEqual(['fallback']);
   });
 });
+
+test('keeps in-memory updates when storage writes fail', () => {
+  const spy = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new Error('QuotaExceededError');
+  });
+  try {
+    const { result } = renderHook(() => usePersistentState('demo-key', []));
+    act(() => result.current[1]([{ id: '1' }]));
+    expect(result.current[0]).toEqual([{ id: '1' }]);
+  } finally { spy.mockRestore(); }
+});
+test('rejects invalid persisted shape through the supplied codec', () => {
+  localStorage.setItem('demo-key', '{"invalid":true}');
+  const codec = { decode: value => { if (!Array.isArray(value)) throw new Error('invalid'); return value; },
+    encode: value => value };
+  const { result } = renderHook(() => usePersistentState('demo-key', [], codec));
+  expect(result.current[0]).toEqual([]);
+});

@@ -31,7 +31,7 @@ import {
   readJsonFile,
   validateDemoImportFile,
   validateImportedDemoData,
-} from './App';
+} from './domain/demoData';
 
 describe('App logic helpers', () => {
   test('isRateMatch handles all rate filter branches', () => {
