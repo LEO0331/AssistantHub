@@ -1,26 +1,6 @@
 ﻿/* eslint-disable no-undef */
 import { RATE_FILTERS } from './state/uiReducer';
 
-jest.mock('./ProfileCards', () => () => null);
-jest.mock('react-chatbot-kit', () => ({
-  __esModule: true,
-  default: () => null,
-  createChatBotMessage: (text) => ({ message: text }),
-}));
-jest.mock('react-qr-code', () => () => null);
-jest.mock('react-copy-to-clipboard', () => ({
-  CopyToClipboard: ({ children }) => children,
-}));
-jest.mock('react-leaflet', () => ({
-  MapContainer: ({ children }) => children,
-  TileLayer: () => null,
-  Marker: ({ children }) => children,
-  Popup: ({ children }) => children,
-}));
-jest.mock('react-csv', () => ({
-  CSVLink: ({ children }) => children,
-}));
-
 import {
   DEFAULT_IMPORT_MAX_BYTES,
   MAX_IMPORT_SHORTLIST,
