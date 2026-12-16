@@ -4,6 +4,7 @@ on:
     branches: [main]
   push:
     branches: [main]
+  workflow_call:
   workflow_dispatch:
 permissions:
   contents: read
@@ -17,6 +18,8 @@ jobs:
     uses: ./.github/workflows/api-ci.yml
   advanced:
     uses: ./.github/workflows/advanced-quality.yml
+  lighthouse:
+    uses: ./.github/workflows/lighthouse.yml
   security:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -28,6 +31,8 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version-file: .nvmrc
+      - name: Inspect patched ws registry metadata (one-time lock refresh)
+        run: npm view ws@8.23.0 dist --json
       - name: Reject new dependency advisory paths
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
@@ -35,7 +40,7 @@ jobs:
   required-quality:
     name: required-quality
     if: ${{ always() }}
-    needs: [frontend, api, advanced, security]
+    needs: [frontend, api, advanced, security, lighthouse]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

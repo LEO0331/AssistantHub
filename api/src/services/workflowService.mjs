@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { literal, Transaction, UniqueConstraintError } from 'sequelize';
 import { defineModels } from '../db/models.mjs';
 
+import { isApplicationId, isApplicationVersion, isIdempotencyKey } from '../../../shared/refinements.mjs';
 import { ALLOWED_TRANSITIONS } from '../domain/hiringContract.mjs';
 export { ALLOWED_TRANSITIONS };
 
@@ -75,8 +76,13 @@ export function createWorkflowService(db, { writeAudit = defaultWriteAudit, now 
     { idempotencyKey, requestId = uuid() } = {}) {
     // Store an actor-scoped operation key and the original success response in
     // the SAME transaction as optimistic update and audit insertion.
-    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(idempotencyKey || '')) {
+    if (!isIdempotencyKey(idempotencyKey)) {
       throw new WorkflowDomainError(428, 'IDEMPOTENCY_KEY_REQUIRED', 'A valid Idempotency-Key UUID is required');
+    }
+    if (!isApplicationId(id) || !isApplicationId(actorId) || !isApplicationVersion(expectedVersion) ||
+      !Object.values(ALLOWED_TRANSITIONS).some(targets => targets.includes(toStatus)) ||
+      (reason != null && (typeof reason !== 'string' || reason.length > 500 || /[\u0000-\u001f\u007f]/.test(reason)))) {
+      throw new WorkflowDomainError(400, 'INVALID_REQUEST', 'Invalid transition input');
     }
     const canonicalReason = reason?.trim() || null;
     const hash = createHash('sha256').update(JSON.stringify([
@@ -84,7 +90,7 @@ export function createWorkflowService(db, { writeAudit = defaultWriteAudit, now 
     ])).digest('hex');
     const time = now();
     const expiresAt = new Date(time.getTime() + 7 * 24 * 60 * 60 * 1000);
-    const lookup = { actor_id: actorId, idempotency_key: idempotencyKey };
+    const lookup = { actor_id: actorId, idempotency_key: idempotencyKey.toLowerCase() };
 
     try {
       const body = await db.transaction({
@@ -134,6 +140,7 @@ export function createWorkflowService(db, { writeAudit = defaultWriteAudit, now 
           occurred_at: changedAt
         }, transaction);
 
+        if (!isApplicationId(auditEvent?.id)) throw new Error('Audit invariant violated');
         const response = {
           application: {
             id: current.id,
@@ -144,10 +151,11 @@ export function createWorkflowService(db, { writeAudit = defaultWriteAudit, now 
           },
           auditEventId: auditEvent.id
         };
-        await IdempotencyRecord.update({
+        const [completed] = await IdempotencyRecord.update({
           response_body: response,
           completed_at: now()
         }, { where: lookup, transaction });
+        if (completed !== 1) throw new Error('Idempotency completion invariant violated');
         return response;
       });
       return { body, replayed: false };
