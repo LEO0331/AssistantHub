@@ -20,7 +20,7 @@
         "start": "vite",
         "build": "vite build",
         "test": "jest --runInBand",
-        "lint": "eslint \"src/**/*.{js,jsx}\" vite.config.mjs \"api/**/*.{mjs,js}\" \"scripts/**/*.mjs\" \"shared/**/*.mjs\" --max-warnings 0",
+        "lint": "eslint \"src/**/*.{js,jsx}\" vite.config.mjs \"api/**/*.{mjs,js}\" \"scripts/**/*.mjs\" \"shared/**/*.mjs\" \"tools/quality/**/*.mjs\" eslint.config.mjs jest.config.js --max-warnings 0",
         "test:coverage": "jest --runInBand --coverage",
         "test:ci": "jest --runInBand --coverage --watchAll=false",
         "preview": "vite preview",
@@ -34,9 +34,10 @@
         "format": "node tools/quality/node_modules/prettier/bin/prettier.cjs --write shared tools/quality/tests",
         "format:check": "node tools/quality/node_modules/prettier/bin/prettier.cjs --check shared tools/quality/tests",
         "test:properties": "node --test tools/quality/tests/*.test.mjs",
-        "check:fast": "npm run typecheck && npm run lint && npm run check:architecture && npm run test:properties",
+        "check:fast": "npm run typecheck && npm run lint && npm run check:architecture && npm run codemod:demo && npm run test:properties",
         "test:e2e": "node tools/quality/node_modules/@playwright/test/cli.js test --config tools/quality/playwright.config.mjs",
-        "test:mutation": "node tools/quality/node_modules/@stryker-mutator/core/bin/stryker.js run tools/quality/stryker.config.mjs"
+        "test:mutation": "node tools/quality/node_modules/@stryker-mutator/core/bin/stryker.js run tools/quality/stryker.config.mjs",
+        "codemod:demo": "node scripts/codemod-demo-imports.mjs"
     },
     "devDependencies": {
         "@babel/core": "^7.29.17",

@@ -33,8 +33,6 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version-file: .nvmrc
-      - name: Inspect patched ws registry metadata (one-time lock refresh)
-        run: npm view ws@8.23.0 dist --json
       - name: Reject new dependency advisory paths
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
