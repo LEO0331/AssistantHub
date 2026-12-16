@@ -1,0 +1,40 @@
+{
+  "scenario": "synthetic-reference-replay-v1",
+  "operations": [
+    {
+      "key": "invalid-start",
+      "target": "Interview",
+      "version": 1
+    },
+    {
+      "key": "first",
+      "target": "Contacted",
+      "version": 1
+    },
+    {
+      "key": "first",
+      "target": "Contacted",
+      "version": 1
+    },
+    {
+      "key": "stale",
+      "target": "Interview",
+      "version": 1
+    },
+    {
+      "key": "next",
+      "target": "Interview",
+      "version": 2
+    },
+    {
+      "key": "terminal",
+      "target": "Hired",
+      "version": 3
+    },
+    {
+      "key": "terminal-rejected",
+      "target": "Rejected",
+      "version": 4
+    }
+  ]
+}

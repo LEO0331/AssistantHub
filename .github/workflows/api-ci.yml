@@ -1,16 +1,7 @@
 name: API CI (Express and MySQL)
 
 on:
-  pull_request:
-    branches: [main]
-    paths:
-      - "api/**"
-      - "docker-compose.yml"
-      - ".github/workflows/api-ci.yml"
-      - "src/services/workflowApi.js"
-      - "src/features/CandidateWorkflowPanel.jsx"
-      - "docs/architecture-v2.md"
-      - "docs/api-contract.md"
+  workflow_call:
   workflow_dispatch:
 
 permissions:
@@ -18,7 +9,7 @@ permissions:
 
 jobs:
   api:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
       DB_HOST: 127.0.0.1
@@ -30,7 +21,7 @@ jobs:
       AUTH_JWT_SECRET: ci_only_jwt_signing_secret_do_not_use_outside_tests_12345
     services:
       mysql:
-        image: mysql:8.4
+        image: mysql:8.4@sha256:2eefa37102820b382a2655dd5f0d3c237dc9e7101881cf8606f0552b134676ac
         env:
           MYSQL_ROOT_PASSWORD: ci_local_only_root_password
           MYSQL_DATABASE: assistanthub_test
@@ -44,7 +35,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          node-version: '24.22.3'
           cache: npm
           cache-dependency-path: api/package-lock.json
 
@@ -71,6 +62,21 @@ jobs:
           npm run db:seed --prefix api
       - name: Test health and database integration
         run: npm test --prefix api
+      - name: Browser full-stack verification
+        env:
+          API_CORS_ORIGIN: http://127.0.0.1:4173
+          BOOTSTRAP_USER_EMAIL: browser-recruiter@test.example
+          BOOTSTRAP_USER_PASSWORD: Synthetic-CI-Browser-Password-012345!
+          BOOTSTRAP_USER_ROLE: recruiter
+          VITE_ASSISTANTHUB_API_BASE_URL: http://127.0.0.1:3100
+          E2E_API: '1'
+        run: |
+          npm ci
+          npm ci --prefix tools/quality --ignore-scripts
+          node tools/quality/node_modules/@playwright/test/cli.js install --with-deps chromium
+          npm run user:provision --prefix api
+          npm run build
+          npm run test:e2e -- --project=api
       - name: Enforce API production dependency audit
         run: npm audit --omit=dev --audit-level=high --prefix api
 

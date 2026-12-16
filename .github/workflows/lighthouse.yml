@@ -1,9 +1,7 @@
 name: Lighthouse CI
 
 on:
-  pull_request:
-    branches:
-      - main
+  workflow_call:
   workflow_dispatch:
 
 permissions:
@@ -11,7 +9,7 @@ permissions:
 
 jobs:
   lighthouse:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
       VITE_ASSISTANTHUB_API_BASE_URL: ""
@@ -23,7 +21,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 20
+          node-version: '24.22.3'
           cache: npm
 
       - name: Verify React dependency compatibility before installation
@@ -38,9 +36,9 @@ jobs:
       - name: Enforce offline-only GitHub Pages artifact
         run: npm run test:release
 
-      - name: Run Lighthouse CI (temporary public dashboard)
+      - name: Run Lighthouse CI (private workflow artifacts)
         uses: treosh/lighthouse-ci-action@3e7e23fb74242897f95c0ba9cabad3d0227b9b18 # v12.6.2
         with:
           configPath: ./lighthouserc.json
           uploadArtifacts: true
-          temporaryPublicStorage: true
+          temporaryPublicStorage: false

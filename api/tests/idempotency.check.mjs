@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { createApp } from '../src/app.mjs';
 import { databaseConfig } from '../src/config.mjs';
 import { createSequelize } from '../src/db/connection.mjs';
@@ -218,4 +219,35 @@ test('structured HTTP logs expose only allowlisted metadata and a server-owned r
   assert.equal(replay.headers.get('idempotency-replayed'), 'true');
   await new Promise(resolve => setImmediate(resolve));
   assert.ok(ctx.logs.some(row => row.outcome === 'replay' && row.status === 200));
+});
+
+test('synthetic golden operation replay and real MySQL agree after successful, rejected, conflicting and replayed operations', async t => {
+  const ctx = await setup(t);
+  const id = await ctx.fixture(), actor = await ctx.actor();
+  // Independent reference transition matrix, deliberately not imported from production.
+  const rules = { New: ['Contacted', 'Rejected'], Contacted: ['Interview', 'Rejected'],
+    Interview: ['Hired', 'Rejected'], Hired: [], Rejected: [] };
+  let state = 'New', version = 1, count = 0;
+  const fixture = JSON.parse(readFileSync(new URL('./fixtures/hiring-sequence.json', import.meta.url), 'utf8'));
+  const committed = new Map(), keys = new Map();
+  for (const [index, operation] of fixture.operations.entries()) {
+    const { target: toStatus, version: expectedVersion } = operation;
+    if (!keys.has(operation.key)) keys.set(operation.key, randomUUID());
+    const key = keys.get(operation.key);
+    const prior = committed.get(key);
+    const expected = prior ? 200 : expectedVersion !== version ? 409 :
+      rules[state].includes(toStatus) ? 200 : 422;
+    const result = await ctx.transition(id, actor.token, { key, toStatus, expectedVersion });
+    assert.equal(result.status, expected, 'operation ' + index);
+    if (prior) assert.deepEqual(result.data, prior);
+    else if (expected === 200) {
+      state = toStatus; version++; count++;
+      committed.set(key, result.data);
+    }
+    const row = await ctx.Application.findByPk(id);
+    assert.equal(row.status, state);
+    assert.equal(row.version, version);
+    assert.equal(await ctx.AuditEvent.count({ where: { application_id: id } }), count);
+    assert.equal(await ctx.IdempotencyRecord.count({ where: { application_id: id } }), count);
+  }
 });

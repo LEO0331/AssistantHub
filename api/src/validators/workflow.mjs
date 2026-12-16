@@ -1,3 +1,6 @@
+import { hasAsciiControl } from '../../../shared/refinements.mjs';
+import { TRANSITION_TARGETS } from '../domain/hiringContract.mjs';
+import { isApplicationId, isApplicationVersion, isIdempotencyKey } from '../../../shared/refinements.mjs';
 export class WorkflowInputError extends Error {
   constructor(message, status = 400, code = 'INVALID_REQUEST') {
     super(message);
@@ -6,11 +9,10 @@ export class WorkflowInputError extends Error {
     this.code = code;
   }
 }
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const TRANSITION_TARGETS = new Set(['Contacted', 'Interview', 'Hired', 'Rejected']);
+const TARGETS = new Set(TRANSITION_TARGETS);
 
 export function parseApplicationId(value) {
-  if (typeof value !== 'string' || !UUID.test(value)) {
+  if (!isApplicationId(value)) {
     throw new WorkflowInputError('Invalid application ID');
   }
   return value;
@@ -42,17 +44,16 @@ export function parseTransitionBody(body) {
       Object.keys(body).some(k => !['toStatus', 'expectedVersion', 'reason'].includes(k))) {
     throw new WorkflowInputError('Invalid transition body');
   }
-  if (typeof body.toStatus !== 'string' || !TRANSITION_TARGETS.has(body.toStatus)) {
+  if (typeof body.toStatus !== 'string' || !TARGETS.has(body.toStatus)) {
     throw new WorkflowInputError('Invalid target status');
   }
-  if (!Number.isSafeInteger(body.expectedVersion) ||
-      body.expectedVersion < 1 || body.expectedVersion > 4294967294) {
+  if (!isApplicationVersion(body.expectedVersion)) {
     throw new WorkflowInputError('expectedVersion must be a positive integer');
   }
   let reason = null;
   if (body.reason !== undefined) {
     if (typeof body.reason !== 'string' || body.reason.length > 500 ||
-        /[\u0000-\u001f\u007f]/.test(body.reason)) {
+        hasAsciiControl(body.reason)) {
       throw new WorkflowInputError('Invalid transition reason');
     }
     reason = body.reason.trim() || null;
@@ -67,8 +68,7 @@ export function parseIdempotencyKey(value) {
       'Idempotency-Key header is required', 428, 'IDEMPOTENCY_KEY_REQUIRED'
     );
   }
-  if (typeof value !== 'string' ||
-    !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)) {
+  if (!isIdempotencyKey(value)) {
     throw new WorkflowInputError('Idempotency-Key must be a UUID v4');
   }
   return value.toLowerCase();

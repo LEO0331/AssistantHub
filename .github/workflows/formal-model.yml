@@ -1,0 +1,27 @@
+name: Bounded TLA+ model check
+on:
+  workflow_call:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'formal/**'
+      - '.github/workflows/formal-model.yml'
+  schedule:
+    - cron: '43 2 * * 1'
+permissions:
+  contents: read
+jobs:
+  tlc:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Fetch pinned TLC release
+        run: |
+          curl --fail --location --retry 2 --output "$RUNNER_TEMP/tla2tools.jar" https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar
+          echo "bee4a54f3ee3d4afc347c3240ec2d9e93b075104  $RUNNER_TEMP/tla2tools.jar" | sha1sum -c -
+      - name: Model check bounded hiring and idempotency contract
+        working-directory: formal
+        run: java -jar "$RUNNER_TEMP/tla2tools.jar" -workers 1 -config HiringWorkflow.cfg HiringWorkflow.tla

@@ -1,0 +1,12 @@
+{
+  "statuses": ["New", "Contacted", "Interview", "Hired", "Rejected"],
+  "transitions": {
+    "New": ["Contacted", "Rejected"],
+    "Contacted": ["Interview", "Rejected"],
+    "Interview": ["Hired", "Rejected"],
+    "Hired": [],
+    "Rejected": []
+  },
+  "offlineProgression": ["New", "Contacted", "Interview", "Hired"],
+  "roles": ["viewer", "recruiter", "admin"]
+}

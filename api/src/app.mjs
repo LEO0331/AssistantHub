@@ -8,7 +8,7 @@ import { createTokenService } from './auth/tokens.mjs';
 import { createLoginLimiter } from './auth/limiter.mjs';
 import { defineModels } from './db/models.mjs';
 
-export function createApp({ db, corsOrigin = '', jwtSecret, loginLimiter, requestLogger }) {
+export function createApp({ db, corsOrigin = '', jwtSecret, loginLimiter, requestLogger, requestMetrics }) {
   if (!db || typeof db.authenticate !== 'function') {
     throw new TypeError('createApp requires a database connection with authenticate()');
   }
@@ -26,7 +26,7 @@ export function createApp({ db, corsOrigin = '', jwtSecret, loginLimiter, reques
     res.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
     next();
   });
-  app.use(createRequestObserver({ logger: requestLogger || (event => {
+  app.use(createRequestObserver({ observe: requestMetrics, logger: requestLogger || (event => {
     if (process.env.NODE_ENV !== 'test') console.info(JSON.stringify(event));
   }) }));
   const tokens = createTokenService(jwtSecret);

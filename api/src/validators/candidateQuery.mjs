@@ -1,3 +1,4 @@
+import { hasAsciiControl } from '../../../shared/refinements.mjs';
 const SORTS = new Set(['rateDesc', 'rateAsc', 'nameAsc']);
 const RATES = new Set(['all', 'under40', '40to60', 'over60']);
 const QUERY_KEYS = new Set(['q', 'role', 'availability', 'rate', 'sort', 'page', 'pageSize']);
@@ -11,7 +12,7 @@ export class CandidateQueryError extends Error {
 
 function textField(value, key, max) {
   if (value === undefined) return '';
-  if (typeof value !== 'string' || value.length > max || /[\u0000-\u001f\u007f]/.test(value)) {
+  if (typeof value !== 'string' || value.length > max || hasAsciiControl(value)) {
     throw new CandidateQueryError('Invalid ' + key + ' parameter');
   }
   return value.trim();

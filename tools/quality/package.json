@@ -1,0 +1,14 @@
+{
+  "name": "assistanthub-quality-tools",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@playwright/test": "1.66.0",
+    "@stryker-mutator/core": "9.6.1",
+    "dependency-cruiser": "16.10.4",
+    "fast-check": "4.3.0",
+    "knip": "5.88.1",
+    "prettier": "3.6.2",
+    "typescript": "5.9.3"
+  }
+}

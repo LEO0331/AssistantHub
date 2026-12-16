@@ -1,9 +1,10 @@
-/* eslint-disable no-undef */
 module.exports = {
   transform: {
     // Dependencies do not inherit .babelrc; explicitly convert their ESM to CommonJS.
-    '^.+\\.jsx?$': ['babel-jest', { presets: ['@babel/preset-env'] }],
+    '^.+\\.(?:mjs|jsx?)$': ['babel-jest', { presets: ['@babel/preset-env'] }],
   },
+  // Jest owns only React tests; Node property tests and Playwright run in their own required lanes.
+  roots: ['<rootDir>/src'],
   testEnvironment: 'jsdom',
   collectCoverageFrom: [
     'src/**/*.{js,jsx}',

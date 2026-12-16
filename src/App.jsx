@@ -14,6 +14,9 @@ import { loadTalentPool, TALENT_SOURCES } from './services/talentAdapter';
 import { readCandidateApiBaseUrl } from './services/candidateApi';
 import CandidateApiBrowser from './features/CandidateApiBrowser';
 import './features/CandidateApiBrowser.css';
+import { HIRE_STATUSES, DEFAULT_IMPORT_MAX_BYTES, isRateMatch, readJsonFile, validateDemoImportFile, validateImportedDemoData } from './domain/demoData';
+import { shortlistCodec, seedCodec, sourceCodec } from './domain/persistence';
+import { addShortlist, advanceShortlist, getShortlistStatus } from './domain/shortlist';
 import './App.css';
 
 const Chatbot = lazy(() => import('./LazyChatbot'));
@@ -24,10 +27,6 @@ const DEFAULT_PAGE_SIZE = 24;
 const SHORTLIST_STORAGE_KEY = 'talentShortlist';
 const TALENT_SEED_KEY = 'talentSeed';
 const TALENT_SOURCE_KEY = 'talentSource';
-export const HIRE_STATUSES = ['New', 'Contacted', 'Interview', 'Hired'];
-export const DEFAULT_IMPORT_MAX_BYTES = 1024 * 1024 * 2;
-export const MAX_IMPORT_SHORTLIST = 5000;
-export const MAX_IMPORT_INQUIRIES = 1000;
 const PAGE_SIZE_OPTIONS = [12, 24, 48, 96];
 // Virtual rows have a fixed height so scroll offsets match the rendered table.
 const TABLE_ROW_HEIGHT = 72;
@@ -42,148 +41,15 @@ const RATE_CHIPS = [
   { value: RATE_FILTERS.OVER_60, label: '$60+/hr' },
 ];
 
-export const isRateMatch = (rate, filter) => {
-  if (filter === RATE_FILTERS.UNDER_40) {
-    return rate < 40;
-  }
-  if (filter === RATE_FILTERS.BETWEEN_40_60) {
-    return rate >= 40 && rate <= 60;
-  }
-  if (filter === RATE_FILTERS.OVER_60) {
-    return rate > 60;
-  }
-  return true;
-};
-
-export const getNextStatus = (currentStatus) => {
-  const index = HIRE_STATUSES.indexOf(currentStatus);
-  if (index < 0) {
-    return HIRE_STATUSES[0];
-  }
-  if (index === HIRE_STATUSES.length - 1) {
-    return currentStatus;
-  }
-  return HIRE_STATUSES[index + 1];
-};
-
-export const readJsonFile = (file) => {
-  if (typeof file.text === 'function') {
-    return file.text();
-  }
-
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(new Error('Failed to read file'));
-    reader.readAsText(file);
-  });
-};
-
-const normalizeText = (value, max = 300) => String(value || '').trim().slice(0, max);
-
-const asSafeNumber = (value, fallback = 0) => {
-  const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : fallback;
-};
-
-export const validateDemoImportFile = (file, maxBytes = DEFAULT_IMPORT_MAX_BYTES) => {
-  if (!file) {
-    return { ok: false, error: 'No file selected.' };
-  }
-
-  const isJsonFile = file.type === 'application/json' || file.name?.toLowerCase().endsWith('.json');
-  if (!isJsonFile) {
-    return { ok: false, error: 'Please import a JSON file.' };
-  }
-
-  if (file.size > maxBytes) {
-    return { ok: false, error: `File exceeds ${(maxBytes / (1024 * 1024)).toFixed(1)}MB limit.` };
-  }
-
-  return { ok: true };
-};
-
-export const validateImportedDemoData = (parsed) => {
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    return { ok: false, error: 'Top-level JSON must be an object.' };
-  }
-
-  if (parsed.shortlist !== undefined && !Array.isArray(parsed.shortlist)) {
-    return { ok: false, error: 'shortlist must be an array.' };
-  }
-  if (parsed.inquiries !== undefined && !Array.isArray(parsed.inquiries)) {
-    return { ok: false, error: 'inquiries must be an array.' };
-  }
-  // Reject before mapping to avoid unbounded allocations/rendering and storage.
-  if ((parsed.shortlist?.length || 0) > MAX_IMPORT_SHORTLIST) {
-    return { ok: false, error: 'shortlist exceeds ' + MAX_IMPORT_SHORTLIST + ' entries.' };
-  }
-  if ((parsed.inquiries?.length || 0) > MAX_IMPORT_INQUIRIES) {
-    return { ok: false, error: 'inquiries exceeds ' + MAX_IMPORT_INQUIRIES + ' entries.' };
-  }
-
-  const shortlist = (parsed.shortlist || []).map((item, index) => {
-    if (!item || typeof item !== 'object') {
-      throw new Error(`shortlist[${index}] must be an object.`);
-    }
-
-    const id = normalizeText(item.id, 80);
-    const name = normalizeText(item.name, 80);
-    const role = normalizeText(item.role, 80);
-    const email = normalizeText(item.email, 120);
-
-    if (!id || !name || !role || !email) {
-      throw new Error(`shortlist[${index}] is missing required fields.`);
-    }
-
-    const hireStatus = HIRE_STATUSES.includes(item.hireStatus) ? item.hireStatus : HIRE_STATUSES[0];
-
-    return {
-      id,
-      name,
-      role,
-      email,
-      phone: normalizeText(item.phone, 40),
-      country: normalizeText(item.country, 64),
-      hourlyRateUsd: Math.max(0, Math.round(asSafeNumber(item.hourlyRateUsd, 0))),
-      hireStatus,
-    };
-  });
-
-  const inquiries = (parsed.inquiries || []).map((item, index) => {
-    if (!item || typeof item !== 'object') {
-      throw new Error(`inquiries[${index}] must be an object.`);
-    }
-    return {
-      name: normalizeText(item.name, 80),
-      email: normalizeText(item.email, 120),
-      phone: normalizeText(item.phone, 40),
-      message: normalizeText(item.message, 600),
-    };
-  });
-
-  const nextSeed = Number(parsed.seed);
-  const seed = Number.isSafeInteger(nextSeed) ? nextSeed : BASE_SEED;
-
-  return {
-    ok: true,
-    value: {
-      seed,
-      shortlist,
-      inquiries,
-    },
-  };
-};
-
 function App() {
   const [assistants, setAssistants] = useState([]);
   const [numberOfCards, setNumberOfCards] = useState(DEFAULT_CARDS);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [uiState, dispatchUi] = useReducer(uiReducer, initialUiState);
-  const [shortlistedTalent, setShortlistedTalent] = usePersistentState(SHORTLIST_STORAGE_KEY, []);
-  const [seed, setSeed] = usePersistentState(TALENT_SEED_KEY, BASE_SEED);
-  const [talentSource, setTalentSource] = usePersistentState(TALENT_SOURCE_KEY, TALENT_SOURCES.LOCAL);
+  const [shortlistedTalent, setShortlistedTalent] = usePersistentState(SHORTLIST_STORAGE_KEY, [], shortlistCodec);
+  const [seed, setSeed] = usePersistentState(TALENT_SEED_KEY, BASE_SEED, seedCodec);
+  const [talentSource, setTalentSource] = usePersistentState(TALENT_SOURCE_KEY, TALENT_SOURCES.LOCAL, sourceCodec);
   const [sentInquiries, setSentInquiries] = useState([]);
   const [jsonStatus, setJsonStatus] = useState('');
   const [controlStatus, setControlStatus] = useState('');
@@ -328,47 +194,9 @@ function App() {
     );
   };
 
-  const toShortlistEntry = (assistant) => ({
-    id: assistant.id,
-    name: assistant.name,
-    role: assistant.role,
-    email: assistant.email,
-    phone: assistant.phone,
-    country: assistant.country,
-    hourlyRateUsd: assistant.hourlyRateUsd,
-    hireStatus: HIRE_STATUSES[0],
-  });
-
-  const handleAddUser = (assistant) => {
-    setShortlistedTalent((previous) => {
-      if (previous.some((stored) => stored.id === assistant.id)) {
-        return previous;
-      }
-      return [...previous, toShortlistEntry(assistant)];
-    });
-  };
-
-  const handleAdvanceHireStatus = (id) => {
-    setShortlistedTalent((previous) => {
-      if (previous.some((talent) => talent.id === id)) {
-        return previous.map((talent) =>
-          talent.id === id
-            ? { ...talent, hireStatus: getNextStatus(talent.hireStatus || HIRE_STATUSES[0]) }
-            : talent
-        );
-      }
-      // First click also shortlists the candidate, advancing New -> Contacted.
-      const assistant = assistants.find((candidate) => candidate.id === id);
-      return assistant
-        ? [...previous, { ...toShortlistEntry(assistant), hireStatus: getNextStatus(HIRE_STATUSES[0]) }]
-        : previous;
-    });
-  };
-
-  const getTalentHireStatus = (id) => {
-    const match = shortlistedTalent.find((talent) => talent.id === id);
-    return match?.hireStatus || HIRE_STATUSES[0];
-  };
+  const handleAddUser = (assistant) => setShortlistedTalent(previous => addShortlist(previous, assistant));
+  const handleAdvanceHireStatus = (id) => setShortlistedTalent(previous => advanceShortlist(previous, id, assistants));
+  const getTalentHireStatus = (id) => getShortlistStatus(shortlistedTalent, id);
 
   const handleInquirySubmit = (inquiry) => {
     setSentInquiries((previous) => [...previous, inquiry]);

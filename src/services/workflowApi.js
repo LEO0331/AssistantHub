@@ -1,12 +1,9 @@
-export const HIRING_TRANSITIONS = Object.freeze({
-  New: Object.freeze(['Contacted', 'Rejected']),
-  Contacted: Object.freeze(['Interview', 'Rejected']),
-  Interview: Object.freeze(['Hired', 'Rejected']),
-  Hired: Object.freeze([]),
-  Rejected: Object.freeze([])
-});
+import contract from '../../shared/hiring-workflow.json';
+export const HIRING_TRANSITIONS = Object.freeze(Object.fromEntries(
+  Object.entries(contract.transitions).map(([status, targets]) => [status, Object.freeze(targets)])
+));
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+import { isApplicationId, isApplicationVersion, isIdempotencyKey } from '../../shared/refinements.mjs';
 
 
 export function createIdempotencyKey(cryptoSource = globalThis.crypto) {
@@ -25,7 +22,6 @@ export function createIdempotencyKey(cryptoSource = globalThis.crypto) {
   ].join('-');
 }
 
-const VALID_KEY = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export class WorkflowApiError extends Error {
   constructor(status, message) {
@@ -37,7 +33,7 @@ export class WorkflowApiError extends Error {
 
 function validApplication(value) {
   return value && typeof value === 'object' && !Array.isArray(value) &&
-    UUID.test(value.id) && UUID.test(value.candidateId) &&
+    isApplicationId(value.id) && isApplicationId(value.candidateId) &&
     Object.prototype.hasOwnProperty.call(HIRING_TRANSITIONS, value.status) &&
     Number.isSafeInteger(value.version) && value.version >= 1 &&
     typeof value.updatedAt === 'string' &&
@@ -46,8 +42,8 @@ function validApplication(value) {
 
 function validAuditEvent(value, applicationId) {
   return value && typeof value === 'object' && !Array.isArray(value) &&
-    UUID.test(value.id) && value.applicationId === applicationId &&
-    UUID.test(value.actorId) &&
+    isApplicationId(value.id) && value.applicationId === applicationId &&
+    isApplicationId(value.actorId) &&
     Object.prototype.hasOwnProperty.call(HIRING_TRANSITIONS, value.fromStatus) &&
     Object.prototype.hasOwnProperty.call(HIRING_TRANSITIONS, value.toStatus) &&
     (value.reason === null || (typeof value.reason === 'string' && value.reason.length <= 500)) &&
@@ -57,7 +53,7 @@ function validAuditEvent(value, applicationId) {
 }
 
 function assertUuid(id, field) {
-  if (typeof id !== 'string' || !UUID.test(id)) throw new Error('Invalid ' + field + '.');
+  if (typeof id !== 'string' || !isApplicationId(id)) throw new Error('Invalid ' + field + '.');
 }
 
 function errorFromStatus(status) {
@@ -158,12 +154,11 @@ export async function fetchApplicationAudit({ baseUrl, applicationId, accessToke
 export async function postApplicationTransition({ baseUrl, applicationId, accessToken,
   toStatus, expectedVersion, reason = '', idempotencyKey, signal, fetchImpl }) {
   assertUuid(applicationId, 'application ID');
-  if (!VALID_KEY.test(idempotencyKey || '')) {
+  if (!isIdempotencyKey(idempotencyKey || '')) {
     throw new Error('A fresh UUID-v4 idempotency key is required for every new transition.');
   }
   if (!Object.values(HIRING_TRANSITIONS).some(values => values.includes(toStatus)) ||
-    !Number.isSafeInteger(expectedVersion) || expectedVersion < 1 ||
-    expectedVersion > 4294967294 || typeof reason !== 'string' ||
+    !isApplicationVersion(expectedVersion) || typeof reason !== 'string' ||
     reason.length > 500 || [...reason].some(char => {
       const code = char.charCodeAt(0);
       return code < 32 || code === 127;
@@ -180,7 +175,7 @@ export async function postApplicationTransition({ baseUrl, applicationId, access
     response.application.id !== applicationId ||
     response.application.status !== toStatus ||
     response.application.version !== expectedVersion + 1 ||
-    !UUID.test(response.auditEventId)) {
+    !isApplicationId(response.auditEventId)) {
     throw new WorkflowApiError(null, 'Cannot verify the transition response. Refresh server state before retrying.');
   }
   return { ...response, replayed: response?.replayed || false };
